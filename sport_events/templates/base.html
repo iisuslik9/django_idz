@@ -21,6 +21,10 @@
     </div>
     <div>
         {% if user.is_authenticated %}
+            {% if user.is_superuser or is_organizer %}
+                        <a href="{% url 'admin:index' %}">Админ-панель</a>
+            {% endif %}
+
             <form action="{% url 'logout' %}" method="post" style="display:inline;">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-danger">Выйти</button>

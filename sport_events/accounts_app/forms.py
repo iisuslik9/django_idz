@@ -1,8 +1,16 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.utils import timezone
 
 from events_app.models import Participant, Organizer
 from .models import User
+
+
+def validate_birth_date(value):
+    if value.year < 1910:
+        raise forms.ValidationError("Дата рождения не может быть раньше 1910 года.")
+    if value > timezone.localdate():
+        raise forms.ValidationError("Дата рождения не может быть позже сегодняшнего дня.")
 
 
 class ParticipantRegistrationForm(UserCreationForm):
@@ -14,7 +22,8 @@ class ParticipantRegistrationForm(UserCreationForm):
     birth_date = forms.DateField(
         required=False,
         label="Дата рождения",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date", "min": "1910-01-01"}),
+        validators=[validate_birth_date],
     )
     city = forms.CharField(
         max_length=100,
@@ -31,6 +40,10 @@ class ParticipantRegistrationForm(UserCreationForm):
             "birth_date",
             "city",
         )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["birth_date"].widget.attrs["max"] = timezone.localdate().isoformat()
 
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -92,7 +105,8 @@ class ParticipantProfileEditForm(forms.ModelForm):
     birth_date = forms.DateField(
         required=False,
         label="Дата рождения",
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=forms.DateInput(attrs={"type": "date", "min": "1910-01-01"}),
+        validators=[validate_birth_date],
     )
     city = forms.CharField(max_length=100, required=False, label="Город")
 
@@ -102,6 +116,7 @@ class ParticipantProfileEditForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["birth_date"].widget.attrs["max"] = timezone.localdate().isoformat()
         if self.instance.participant:
             self.fields["full_name"].initial = self.instance.participant.full_name
             self.fields["birth_date"].initial = self.instance.participant.birth_date

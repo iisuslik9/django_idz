@@ -4,10 +4,12 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
 
 from accounts_app.models import User
-from django.conf import settings
-from django.core.mail import send_mail
 from .forms import EventForm, EventResultForm, EventRegistrationForm, FeedbackForm
 from .models import Event, Registration, EventResult, Feedback
+from .tasks import send_email_task
+
+
+
 
 def home(request):
     events = Event.objects.all()
@@ -116,16 +118,14 @@ def register_for_event(request, event_id):
 
             # Отправка email-уведомления о подтверждении регистрации
             if request.user.email:
-                send_mail(
+                send_email_task.delay(
                     subject=f"Подтверждение регистрации: {event.title}",
                     message=(
                         f"Здравствуйте, {request.user.participant.full_name}!\n"
                         f"Вы успешно зарегистрированы на мероприятие «{event.title}».\n"
                         f"Дата: {event.date.strftime('%d.%m.%Y %H:%M')}, Место: {event.location}."
                     ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[request.user.email],
-                    fail_silently=True,
                 )
             return redirect("participant_cabinet")
     else:
@@ -257,7 +257,7 @@ def add_or_edit_result(request, registration_id):
             # Отправка email-уведомления с результатами участнику
             participant_user = getattr(registration.participant, "user_account", None)
             if participant_user and participant_user.email:
-                send_mail(
+                send_email_task.delay(
                     subject=f"Результаты мероприятия: {registration.event.title}",
                     message=(
                         f"Здравствуйте, {registration.participant.full_name}!\n"
@@ -266,9 +266,7 @@ def add_or_edit_result(request, registration_id):
                         f"Время: {new_result.finish_time or '—'}\n"
                         f"Баллы: {new_result.score or '—'}"
                     ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
                     recipient_list=[participant_user.email],
-                    fail_silently=True,
                 )
             return redirect("manage_event", event_id=registration.event.id)
     else:
