@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.test import TestCase
+from django.utils import timezone
 
 from events_app.forms import EventForm, EventRegistrationForm, EventResultForm, FeedbackForm
 
@@ -6,25 +9,43 @@ from events_app.forms import EventForm, EventRegistrationForm, EventResultForm, 
 class EventFormTests(TestCase):
     # Проверяет валидные данные мероприятия.
     def test_valid_event_form(self):
+        future_date = timezone.localtime(timezone.now() + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
         form = EventForm(
             data={
                 "title": "Городской забег",
                 "event_type": "marathon",
                 "description": "Забег на 10 км",
-                "date": "2026-12-01T10:00",
+                "date": future_date,
                 "location": "Москва",
             }
         )
 
         self.assertTrue(form.is_valid(), form.errors)
 
+    # Не позволяет создать мероприятие на прошедшую дату.
+    def test_event_cannot_be_in_the_past(self):
+        past_date = timezone.localtime(timezone.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        form = EventForm(
+            data={
+                "title": "Прошедший забег",
+                "event_type": "marathon",
+                "description": "Забег уже состоялся",
+                "date": past_date,
+                "location": "Москва",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("date", form.errors)
+
     # Проверяет обязательность названия мероприятия.
     def test_event_title_is_required(self):
+        future_date = timezone.localtime(timezone.now() + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
         form = EventForm(
             data={
                 "event_type": "marathon",
                 "description": "Забег на 10 км",
-                "date": "2026-12-01T10:00",
+                "date": future_date,
                 "location": "Москва",
             }
         )

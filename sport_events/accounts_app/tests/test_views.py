@@ -23,7 +23,10 @@ class AccountRegistrationViewTests(TestCase):
 
         user = User.objects.get(username="participant1")
         self.assertRedirects(response, reverse("home"))
-        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+        self.assertIn("access_token", self.client.cookies)
+        self.assertIn("refresh_token", self.client.cookies)
+        self.assertTrue(self.client.cookies["access_token"]["httponly"])
+        self.assertTrue(self.client.cookies["refresh_token"]["httponly"])
         self.assertEqual(user.role, User.Role.PARTICIPANT)
 
     # Регистрация организатора переводит на страницу ожидания.
@@ -73,6 +76,27 @@ class AccountAuthenticationViewTests(TestCase):
             response,
             f"{reverse('login')}?next={reverse('profile')}",
         )
+
+    # Успешный вход выдает access и refresh токены в HttpOnly-куках.
+    def test_successful_login_sets_jwt_cookies(self):
+        user = User.objects.create_user(
+            username="participant1",
+            email="participant@example.com",
+            password="TestPassword123!",
+            role=User.Role.PARTICIPANT,
+            is_approved=True,
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {"username": user.username, "password": "TestPassword123!"},
+        )
+
+        self.assertRedirects(response, reverse("profile"))
+        self.assertIn("access_token", self.client.cookies)
+        self.assertIn("refresh_token", self.client.cookies)
+        self.assertTrue(self.client.cookies["access_token"]["httponly"])
+        self.assertTrue(self.client.cookies["refresh_token"]["httponly"])
 
 
 class ProfileEditViewTests(TestCase):

@@ -1,8 +1,8 @@
-from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.shortcuts import render, redirect
 
+from events_app.jwt_utils import create_tokens
 
 from .forms import (
     ParticipantRegistrationForm,
@@ -19,8 +19,23 @@ def register_participant(request):
 
         if form.is_valid():
             user = form.save()
-            login(request, user)
-            return redirect("home")
+            access_token, refresh_token = create_tokens(user)
+            response = redirect("home")
+            response.set_cookie(
+                "access_token",
+                access_token,
+                max_age=60,
+                httponly=True,
+                samesite="Lax",
+            )
+            response.set_cookie(
+                "refresh_token",
+                refresh_token,
+                max_age=7 * 24 * 60 * 60,
+                httponly=True,
+                samesite="Lax",
+            )
+            return response
     else:
         form = ParticipantRegistrationForm()
 
@@ -60,17 +75,44 @@ class UserLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
-        response = super().form_valid(form)
-        user = self.request.user
-        # если вошел организатор, но админ его еще не подтвердил
+        user = form.get_user()
+
         if user.role == User.Role.ORGANIZER and not user.is_approved:
-            logout(self.request)
+            request = self.request
+            if hasattr(request, "session"):
+                request.session.flush()
             return redirect("organizer_pending")
+
+        access_token, refresh_token = create_tokens(user)
+        response = redirect("profile")
+        response.set_cookie(
+            "access_token",
+            access_token,
+            max_age=60,
+            httponly=True,
+            samesite="Lax",
+        )
+        response.set_cookie(
+            "refresh_token",
+            refresh_token,
+            max_age=7 * 24 * 60 * 60,
+            httponly=True,
+            samesite="Lax",
+        )
         return response
 
 
 class UserLogoutView(LogoutView):
     next_page = "login"
+
+    def dispatch(self, request, *args, **kwargs):
+        if hasattr(request, "session"):
+            request.session.flush()
+
+        response = redirect(self.next_page)
+        response.delete_cookie("access_token")
+        response.delete_cookie("refresh_token")
+        return response
 
 
 @login_required
@@ -80,6 +122,7 @@ def profile(request):
         "accounts_app/profile.html",
         {"profile": request.user},
     )
+
 
 @login_required
 def edit_profile(request):
