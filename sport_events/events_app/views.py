@@ -65,6 +65,7 @@ def event_detail(request, event_id):
         feedback_form = FeedbackForm(initial=initial_data)
 
     feedbacks = event.feedbacks.all().order_by("-created_at")
+    can_register = event.date >= timezone.now()
 
     return render(
         request,
@@ -74,6 +75,7 @@ def event_detail(request, event_id):
             "user_registration": user_registration,
             "feedback_form": feedback_form,
             "feedbacks": feedbacks,
+            "can_register": can_register,
         },
     )
 
@@ -103,6 +105,10 @@ def register_for_event(request, event_id):
         return redirect("event_detail", event_id=event_id)
 
     event = get_object_or_404(Event, id=event_id)
+
+    if event.date < timezone.now():
+        messages.error(request, "Регистрация на прошедшее мероприятие недоступна")
+        return redirect("event_detail", event_id=event_id)
 
     if request.method == "POST":
         form = EventRegistrationForm(request.POST)

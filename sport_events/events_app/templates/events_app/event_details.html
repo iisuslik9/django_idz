@@ -10,8 +10,10 @@
     {% if user_registration and user_registration.status == 'confirmed' %}
         <p><strong>Вы зарегистрированы на это мероприятие.</strong></p>
         <a href="{% url 'cancel_registration' user_registration.id %}" class="btn btn-danger">Отменить регистрацию</a>
-    {% else %}
+    {% elif can_register %}
         <a href="{% url 'register_for_event' event.id %}" class="btn">Зарегистрироваться</a>
+    {% else %}
+        <p><strong>Регистрация на прошедшее мероприятие недоступна.</strong></p>
     {% endif %}
 {% elif not user.is_authenticated %}
     <p><a href="{% url 'login' %}">Войдите</a> как участник, чтобы записаться на мероприятие.</p>
