@@ -17,7 +17,7 @@ class EventForm(forms.ModelForm):
     def clean_date(self):
         event_date = self.cleaned_data["date"]
         if event_date < timezone.now():
-            raise forms.ValidationError("Дата мероприятия не может быть в прошлом.")
+            raise forms.ValidationError("Дата мероприятия не может быть в прошлом")
         return event_date
 
     class Meta:

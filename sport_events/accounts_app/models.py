@@ -1,5 +1,5 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser, Group
+from django.contrib.auth.models import AbstractUser
 
 
 class User(AbstractUser):
@@ -36,16 +36,6 @@ class User(AbstractUser):
         default=False,
         verbose_name="Подтвержден администратором",
     )
-
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-
-        organizer_group = Group.objects.filter(name="organizer").first()
-        if self.role == self.Role.ORGANIZER and self.is_approved:
-            organizer_group = organizer_group or Group.objects.create(name="organizer")
-            self.groups.add(organizer_group)
-        elif organizer_group:
-            self.groups.remove(organizer_group)
 
     def __str__(self):
         return f"{self.username} — {self.get_role_display()}"
