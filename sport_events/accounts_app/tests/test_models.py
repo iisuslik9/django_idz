@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.contrib.auth.models import Group
 
 from accounts_app.models import User
 from events_app.models import Organizer, Participant
@@ -61,3 +62,20 @@ class UserModelTests(TestCase):
 
         self.assertEqual(user.organizer, organizer)
         self.assertEqual(organizer.user_account, user)
+
+    # Подтверждение администратора добавляет организатора в группу.
+    def test_approving_organizer_adds_user_to_organizer_group(self):
+        user = User.objects.create_user(
+            username="organizer_user",
+            password="TestPassword123!",
+            role=User.Role.ORGANIZER,
+            is_approved=False,
+        )
+
+        self.assertFalse(user.groups.filter(name="organizer").exists())
+
+        user.is_approved = True
+        user.save()
+
+        self.assertTrue(user.groups.filter(name="organizer").exists())
+        self.assertEqual(Group.objects.filter(name="organizer").count(), 1)

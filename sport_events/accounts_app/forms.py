@@ -89,6 +89,7 @@ class OrganizerRegistrationForm(UserCreationForm):
         user.email = self.cleaned_data["email"]
         user.role = User.Role.ORGANIZER
         user.is_approved = False
+        #user.is_active = False
 
         if commit:
             organizer = Organizer.objects.create(
@@ -97,6 +98,8 @@ class OrganizerRegistrationForm(UserCreationForm):
             )
             user.organizer = organizer
             user.save()
+        #if user.is_approved and User.Role.ORGANIZER:
+        #        user.group.add(Group.objects.get(name='organizer'))
 
         return user
 
